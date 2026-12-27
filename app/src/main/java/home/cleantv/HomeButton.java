@@ -3,6 +3,7 @@ package home.cleantv;
 import android.content.*;
 import android.graphics.*;
 import android.os.*;
+import android.provider.Settings;
 import android.view.*;
 
 /**
@@ -22,6 +23,29 @@ final class HomeButton {
     static boolean on(Context c) { return prefs(c).getBoolean("home", true); }
     static void set(Context c, boolean on) { prefs(c).edit().putBoolean("home", on).apply(); }
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("scores", Context.MODE_PRIVATE); }
+
+    /** Switches on the Home button service, once the one-time permission has been given. Leaves other apps' services alone. */
+    static void arm(Context c) {
+        if (!on(c) || HomeWatcher.connected || !permitted(c)) return;
+        String me = new ComponentName(c, HomeWatcher.class).flattenToString(), key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
+        try {
+            String was = Settings.Secure.getString(c.getContentResolver(), key);
+            StringBuilder rest = new StringBuilder();
+            if (was != null) for (String s : was.split(":")) if (!s.isEmpty() && !s.equals(me)) rest.append(s).append(':');
+            // Listed but not running, as after a crash: taking it out and putting it back starts it again.
+            if (was != null && was.contains(me)) Settings.Secure.putString(c.getContentResolver(), key, rest.toString().replaceFirst(":$", ""));
+            Settings.Secure.putString(c.getContentResolver(), key, rest + me);
+            Settings.Secure.putInt(c.getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+        } catch (RuntimeException e) { android.util.Log.w("CleanTV", "Arm: " + e); }
+    }
+
+    static boolean permitted(Context c) {
+        return c.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    static String status(Context c) {
+        return !on(c) ? "Off" : HomeWatcher.connected ? "On" : permitted(c) ? "On, starting" : "On, setup not finished";
+    }
 
     static void shown() { showing = true; amazonOk = false; uncover(); }
     static void hidden() { showing = false; hiddenAt = SystemClock.elapsedRealtime(); }

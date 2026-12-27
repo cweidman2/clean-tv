@@ -19,7 +19,7 @@ public class HomeButtonTest {
     OverlayService o;
 
     @Before public void up() {
-        Feed.one = null; OverlayService.running = null; HomeButton.reset();
+        Feed.one = null; OverlayService.running = null; HomeButton.reset(); HomeWatcher.connected = false;
         ShadowSettings.setCanDrawOverlays(true);
         app = RuntimeEnvironment.getApplication();
         c = Robolectric.buildActivity(MainActivity.class).setup();
@@ -68,6 +68,21 @@ public class HomeButtonTest {
         HomeButton.amazonShown(app); assertTrue(opened());
         wait(5); HomeButton.allowAmazon(); HomeButton.amazonShown(app); assertFalse(opened());
         HomeButton.otherApp(); HomeButton.amazonShown(app); assertTrue(opened());
+    }
+    String services() { return android.provider.Settings.Secure.getString(app.getContentResolver(), "enabled_accessibility_services"); }
+
+    @Test public void armsItselfOncePermitted() {
+        android.provider.Settings.Secure.putString(app.getContentResolver(), "enabled_accessibility_services", "x.y/x.y.Z");
+        wait(4);
+        assertEquals("x.y/x.y.Z", services()); // no permission yet
+        assertEquals("On, setup not finished", HomeButton.status(app));
+        Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS);
+        c.pause(); c.resume(); wait(4);
+        assertEquals("x.y/x.y.Z:home.cleantv/home.cleantv.HomeWatcher", services()); // keeps the other app's service
+        HomeButton.arm(app);
+        assertEquals("x.y/x.y.Z:home.cleantv/home.cleantv.HomeWatcher", services()); // never listed twice
+        HomeWatcher.connected = true;
+        assertEquals("On", HomeButton.status(app));
     }
     @Test public void opensAfterRestart() {
         c.pause(); wait(5);

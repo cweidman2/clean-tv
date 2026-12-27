@@ -16,6 +16,8 @@ import java.util.List;
 public class MainActivity extends Activity implements HomeView.Listener, Feed.Listener {
     HomeView view;
     TickerView ticker;
+    private final Handler clock = new Handler(Looper.getMainLooper());
+    private final Runnable arm = new Runnable() { @Override public void run() { HomeButton.arm(MainActivity.this); } };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -34,6 +36,8 @@ public class MainActivity extends Activity implements HomeView.Listener, Feed.Li
 
     private void startTicker() {
         HomeButton.shown();
+        clock.removeCallbacks(arm);
+        clock.postDelayed(arm, 3000); // gives an already enabled service time to connect
         boolean on = !Feed.get(this).site().isEmpty();
         ticker.setVisibility(on ? View.VISIBLE : View.GONE);
         ticker.run(on);
@@ -43,6 +47,7 @@ public class MainActivity extends Activity implements HomeView.Listener, Feed.Li
 
     private void stopTicker() {
         HomeButton.hidden();
+        clock.removeCallbacks(arm);
         ticker.run(false);
         OverlayService.sync(this); // before letting go, so the scores carry over
         Feed.get(this).remove(this);
@@ -111,11 +116,12 @@ public class MainActivity extends Activity implements HomeView.Listener, Feed.Li
         final boolean on = HomeButton.on(this);
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Settings")
-            .setItems(new String[]{"TV settings", "Home button opens Clean TV: " + (on ? "On" : "Off"), "Go to Amazon's home screen"}, new DialogInterface.OnClickListener() {
+            .setItems(new String[]{"TV settings", "Home button opens Clean TV: " + HomeButton.status(this), "Go to Amazon's home screen"}, new DialogInterface.OnClickListener() {
                 @Override public void onClick(DialogInterface d, int i) {
                     if (i == 0) start(new Intent(Settings.ACTION_SETTINGS), "Settings");
                     else if (i == 1) {
                         HomeButton.set(MainActivity.this, !on);
+                        HomeButton.arm(MainActivity.this);
                         OverlayService.sync(MainActivity.this);
                         say(on ? "Home now opens Amazon's screen." : "Home now opens Clean TV.");
                     } else {

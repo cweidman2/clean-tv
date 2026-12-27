@@ -2,6 +2,8 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <!-- Granted at install because the app targets Android 5.1; Fire TV has no screen for it. -->
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+  <!-- Granted once with adb. Lets Clean TV switch on its own Home button service, which Fire TV has no screen for. -->
+  <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission"/>

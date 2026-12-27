@@ -4,7 +4,7 @@ android {
   compileSdk 34
   buildToolsVersion '34.0.0'
   defaultConfig { applicationId 'home.cleantv'; minSdk 22; targetSdk 22; // newer targets lose the automatic overlay permission
-    versionCode 5; versionName '1.5' }
+    versionCode 6; versionName '1.6' }
   signingConfigs { own { storeFile file('../cleantv.jks'); storePassword 'cleantv'; keyAlias 'cleantv'; keyPassword 'cleantv' } }
   buildTypes { release { signingConfig signingConfigs.own } }
   compileOptions { sourceCompatibility 1.8; targetCompatibility 1.8 }
