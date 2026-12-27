@@ -3,9 +3,11 @@ package home.cleantv;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.widget.Toast;
+import java.util.List;
 
 public class MainActivity extends Activity implements HomeView.Listener {
     HomeView view;
@@ -17,8 +19,22 @@ public class MainActivity extends Activity implements HomeView.Listener {
         view.requestFocus();
     }
 
-    @Override protected void onResume() { super.onResume(); view.startClock(); }
-    @Override protected void onPause() { view.stopClock(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); view.startClock(); refresh(); }
+    @Override protected void onPause() { view.stopClock(); view.stopMoving(); super.onPause(); }
+
+    /** Looks for installed apps in the background, so the screen is usable straight away. */
+    private void refresh() {
+        final PackageManager pm = getPackageManager();
+        final String self = getPackageName();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                List<Apps> l;
+                try { l = Apps.others(pm, self); } catch (RuntimeException e) { return; }
+                final List<Apps> found = l;
+                runOnUiThread(new Runnable() { @Override public void run() { view.setOthers(found); } });
+            }
+        }).start();
+    }
 
     /** Back drops a tile being moved; otherwise this is home, so stay put. */
     @Override public void onBackPressed() { view.stopMoving(); }
