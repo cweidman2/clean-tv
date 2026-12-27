@@ -17,7 +17,7 @@ import org.robolectric.shadows.ShadowToast;
 @Config(sdk = 28, qualifiers = "w960dp-h540dp-land-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class HomeTest {
-    @org.junit.Before public void fresh() { Feed.one = null; OverlayService.running = null; OverlayService.homeShowing = false; }
+    @org.junit.Before public void fresh() { Feed.one = null; OverlayService.running = null; HomeButton.reset(); }
     MainActivity a;
     @Before public void up() { a = Robolectric.buildActivity(MainActivity.class).setup().get(); load(a); }
     static void load(MainActivity m) { m.view.setOthers(Apps.others(m.getPackageManager(), m.getPackageName())); }
@@ -67,6 +67,7 @@ public class HomeTest {
     }
     @Test public void settingsOpens() {
         press(KeyEvent.KEYCODE_DPAD_UP); press(KeyEvent.KEYCODE_DPAD_CENTER);
+        shadowOf(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(0);
         assertEquals(android.provider.Settings.ACTION_SETTINGS, shadowOf(a).getNextStartedActivity().getAction());
     }
     @Test public void moveIsSavedAndBackStaysHome() throws Exception {

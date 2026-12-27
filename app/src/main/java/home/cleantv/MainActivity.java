@@ -33,7 +33,7 @@ public class MainActivity extends Activity implements HomeView.Listener, Feed.Li
     @Override protected void onPause() { view.stopClock(); view.stopMoving(); stopTicker(); super.onPause(); }
 
     private void startTicker() {
-        OverlayService.homeShowing = true;
+        HomeButton.shown();
         boolean on = !Feed.get(this).site().isEmpty();
         ticker.setVisibility(on ? View.VISIBLE : View.GONE);
         ticker.run(on);
@@ -42,7 +42,7 @@ public class MainActivity extends Activity implements HomeView.Listener, Feed.Li
     }
 
     private void stopTicker() {
-        OverlayService.homeShowing = false;
+        HomeButton.hidden();
         ticker.run(false);
         OverlayService.sync(this); // before letting go, so the scores carry over
         Feed.get(this).remove(this);
@@ -107,7 +107,24 @@ public class MainActivity extends Activity implements HomeView.Listener, Feed.Li
         else start(i, app.name);
     }
 
-    @Override public void openSettings() { start(new Intent(Settings.ACTION_SETTINGS), "Settings"); }
+    @Override public void openSettings() {
+        final boolean on = HomeButton.on(this);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Settings")
+            .setItems(new String[]{"TV settings", "Home button opens Clean TV: " + (on ? "On" : "Off"), "Go to Amazon's home screen"}, new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int i) {
+                    if (i == 0) start(new Intent(Settings.ACTION_SETTINGS), "Settings");
+                    else if (i == 1) {
+                        HomeButton.set(MainActivity.this, !on);
+                        OverlayService.sync(MainActivity.this);
+                        say(on ? "Home now opens Amazon's screen." : "Home now opens Clean TV.");
+                    } else {
+                        HomeButton.allowAmazon();
+                        start(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), "Amazon's home screen");
+                    }
+                }
+            }).show();
+    }
 
     private void start(Intent i, String name) {
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }

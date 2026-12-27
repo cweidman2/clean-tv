@@ -15,7 +15,7 @@ import org.robolectric.annotation.*;
 @Config(sdk = 28, qualifiers = "w960dp-h540dp-land-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ScoresTest {
-    @org.junit.Before public void fresh() { Feed.one = null; OverlayService.running = null; OverlayService.homeShowing = false; }
+    @org.junit.Before public void fresh() { Feed.one = null; OverlayService.running = null; HomeButton.reset(); }
     static final String LEAGUE = "{'season':'2026','week':16,'teams':{'Ann':'Red Foxes','Bob':'Blue Jays'},"
         + "'rules':{'offense':{'pass_yd':0.04,'rush_yd':0.1,'rec':0.5,'pass_int':-2},'bonus':{'rush_yd':[[100,3],[200,2]]},'defense':{'sack':1,'pts_allow_0':10}},"
         + "'games':[{'k':'Final','sides':[['Ann',[['QB','1','A','Aaa','QB',9],['RB','2','B','Bbb','RB',9],['DEF','CCC','C','Ccc','DEF',5],['BN','3','D','Aaa','RB',9],['FLEX',null,'','','',0]]],"
