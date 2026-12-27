@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'home.cleantv'
+  compileSdk 34
+  buildToolsVersion '34.0.0'
+  defaultConfig { applicationId 'home.cleantv'; minSdk 22; targetSdk 30; versionCode 1; versionName '1.0' }
+  signingConfigs { own { storeFile file('../cleantv.jks'); storePassword 'cleantv'; keyAlias 'cleantv'; keyPassword 'cleantv' } }
+  buildTypes { release { signingConfig signingConfigs.own } }
+  compileOptions { sourceCompatibility 1.8; targetCompatibility 1.8 }
+  lint { checkReleaseBuilds false }
+  testOptions { unitTests { includeAndroidResources = true; all { systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2/' } } }
+}
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.14.1'
+}
