@@ -9,20 +9,21 @@ import java.util.Locale;
 /** The tiles, and how each one finds its installed app. */
 final class Apps {
     final String id, name;
-    final int color, ink;
+    /** Tile gradient, top left to bottom right. */
+    final int from, to;
     final String[] packages;
 
-    private Apps(String id, String name, int color, int ink, String... packages) {
-        this.id = id; this.name = name; this.color = color; this.ink = ink; this.packages = packages;
+    private Apps(String id, String name, int from, int to, String... packages) {
+        this.id = id; this.name = name; this.from = from; this.to = to; this.packages = packages;
     }
 
     static final Apps[] ALL = {
-        new Apps("yt", "YouTube", 0xFFFFFFFF, 0xFFD90000, "com.amazon.firetv.youtube", "com.google.android.youtube.tv"),
-        new Apps("nf", "Netflix", 0xFF14090B, 0xFFFF2A35, "com.netflix.ninja"),
-        new Apps("px", "Plex", 0xFFE5A00D, 0xFF1C1C1C, "com.plexapp.android"),
-        new Apps("tv", "YouTube TV", 0xFFC4001A, 0xFFFFFFFF, "com.amazon.firetv.youtube.tv", "com.google.android.youtube.tvunplugged"),
-        new Apps("hbo", "HBO Max", 0xFF101A9C, 0xFFFFFFFF, "com.wbd.stream", "com.wbd.hbomax", "com.hbo.hbonow"),
-        new Apps("pv", "Prime Video", 0xFF0B74D8, 0xFFFFFFFF, "com.amazon.firebat", "com.amazon.avod", "com.amazon.avod.thirdpartyclient"),
+        new Apps("yt", "YouTube", 0xFFFFFFFF, 0xFFE3E3EA, "com.amazon.firetv.youtube", "com.google.android.youtube.tv"),
+        new Apps("nf", "Netflix", 0xFF2B0508, 0xFF050304, "com.netflix.ninja"),
+        new Apps("px", "Plex", 0xFF3A3F47, 0xFF15171B, "com.plexapp.android"),
+        new Apps("tv", "YouTube TV", 0xFFFF1F3D, 0xFF9E0018, "com.amazon.firetv.youtube.tv", "com.google.android.youtube.tvunplugged"),
+        new Apps("hbo", "HBO Max", 0xFF5A2BE0, 0xFF0B0B3B, "com.wbd.stream", "com.wbd.hbomax", "com.hbo.hbonow"),
+        new Apps("pv", "Prime Video", 0xFF1FA2FF, 0xFF0A3FB0, "com.amazon.firebat", "com.amazon.avod", "com.amazon.avod.thirdpartyclient"),
     };
 
     static Apps byId(String id) {

@@ -3,6 +3,7 @@ package home.cleantv;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.*;
+import android.graphics.drawable.Drawable;
 import android.text.format.DateFormat;
 import android.view.KeyEvent;
 import android.view.View;
@@ -20,12 +21,17 @@ class HomeView extends View {
     private boolean longPressed;
     private final SharedPreferences prefs;
     private final Listener listener;
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path hills1 = new Path(), hills2 = new Path(), hills3 = new Path();
-    private final Shader sky = new LinearGradient(0, 0, 0, 900,
-        new int[]{0xFF33205F, 0xFFB5527A, 0xFFFF9B7A}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP);
-    private final Typeface bold = Typeface.create("sans-serif", Typeface.BOLD);
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private final Typeface condensed = Typeface.create("sans-serif-condensed", Typeface.BOLD);
+    /** Scenery and tiles are drawn once into bitmaps, so moving around stays quick on slow TVs. */
+    private Bitmap scene;
+    private int sceneHour = -1;
+    private final Map<Apps, Bitmap> tiles = new HashMap<>();
+    /** How far each app's tile has grown towards being selected, 0 to 1. */
+    private final Map<Apps, Float> grown = new HashMap<>();
+    private long lastFrame;
+    int fixedHour = -1; // tests only
     private final Runnable tick = new Runnable() {
         @Override public void run() { invalidate(); postDelayed(this, 1000 * (60 - Calendar.getInstance().get(Calendar.SECOND))); }
     };
@@ -39,64 +45,121 @@ class HomeView extends View {
             if (a != null && !order.contains(a)) order.add(a);
         }
         for (Apps a : Apps.ALL) if (!order.contains(a)) order.add(a);
-        hills1.moveTo(0, 470); hills1.cubicTo(200, 360, 330, 400, 520, 450); hills1.cubicTo(710, 500, 880, 330, 1090, 400); hills1.cubicTo(1300, 470, 1420, 330, 1600, 400); close(hills1);
-        hills2.moveTo(0, 590); hills2.cubicTo(260, 470, 420, 600, 700, 540); hills2.cubicTo(980, 480, 1200, 450, 1600, 570); close(hills2);
-        hills3.moveTo(0, 740); hills3.cubicTo(300, 640, 600, 760, 900, 700); hills3.cubicTo(1200, 640, 1380, 660, 1600, 720); close(hills3);
         describe();
     }
-
-    private static void close(Path h) { h.lineTo(1600, 900); h.lineTo(0, 900); h.close(); }
 
     void startClock() { stopClock(); tick.run(); }
     void stopClock() { removeCallbacks(tick); }
     void stopMoving() { moving = false; describe(); invalidate(); }
 
     static RectF tile(int i) {
-        float w = 461, h = 184, x = 80 + (i % 3) * (w + 28.5f), y = 352 + (i / 3) * (h + 29);
+        float w = 461, h = 232, x = 80 + (i % 3) * (w + 28.5f), y = 296 + (i / 3) * (h + 30);
         return new RectF(x, y, x + w, y + h);
     }
 
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) { scene = null; tiles.clear(); }
+
     @Override protected void onDraw(Canvas c) {
+        if (getWidth() == 0 || getHeight() == 0) return;
+        int hour = fixedHour >= 0 ? fixedHour : Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        if (scene == null || hour != sceneHour) { scene = Scene.draw(getWidth(), getHeight(), hour); sceneHour = hour; }
+        p.setColor(Color.WHITE);
+        c.drawBitmap(scene, 0, 0, p);
+        boolean settling = grow();
         c.save();
         c.scale(getWidth() / 1600f, getHeight() / 900f);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(Color.WHITE); p.setShader(sky); c.drawRect(0, 0, 1600, 900, p); p.setShader(null);
-        p.setColor(0xFFFFD9B8); c.drawCircle(1120, 300, 95, p);
-        p.setColor(0xFF8C4376); c.drawPath(hills1, p);
-        p.setColor(0xFF5B2D63); c.drawPath(hills2, p);
-        p.setColor(0xFF2A1740); c.drawPath(hills3, p);
 
         Date now = new Date();
-        text(c, DateFormat.getTimeFormat(getContext()).format(now), 80, 180, 128, medium, Color.WHITE, Paint.Align.LEFT);
-        text(c, new SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now), 82, 246, 34, Typeface.DEFAULT, Color.WHITE, Paint.Align.LEFT);
+        text(c, DateFormat.getTimeFormat(getContext()).format(now), 78, 164, 112, medium, Color.WHITE, Paint.Align.LEFT);
+        text(c, new SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now), 82, 218, 32, Typeface.DEFAULT, Color.WHITE, Paint.Align.LEFT);
 
-        RectF s = new RectF(1330, 78, 1520, 150);
-        p.setColor(0x33FFFFFF); c.drawRoundRect(s, 36, 36, p);
-        text(c, "Settings", s.centerX(), s.centerY() + 10, 30, medium, Color.WHITE, Paint.Align.CENTER);
-        if (cur == SETTINGS) ring(c, s, 44);
+        RectF s = new RectF(1330, 84, 1520, 152);
+        p.setColor(cur == SETTINGS ? Color.WHITE : 0x59000000); c.drawRoundRect(s, 34, 34, p);
+        text(c, "Settings", s.centerX(), s.centerY() + 10, 30, medium, cur == SETTINGS ? 0xFF1B1230 : Color.WHITE, Paint.Align.CENTER);
 
         for (int i = 0; i < order.size(); i++) if (i != cur) drawTile(c, i);
         if (cur >= 0) drawTile(c, cur);
         text(c, moving ? "Moving " + order.get(cur).name + ". Press OK to drop it." : "Hold OK to move an app",
-            80, 836, 28, Typeface.DEFAULT, moving ? Color.WHITE : 0xFFCDBFDB, Paint.Align.LEFT);
+            80, 856, 27, Typeface.DEFAULT, Color.WHITE, Paint.Align.LEFT);
         c.restore();
+        if (settling) postInvalidateOnAnimation();
+    }
+
+    /** Steps the select animation (about 130 ms). Returns true while anything is still moving. */
+    private boolean grow() {
+        long now = android.os.SystemClock.uptimeMillis();
+        float step = Math.min(now - lastFrame, 32) / 130f;
+        lastFrame = now;
+        boolean busy = false;
+        for (int i = 0; i < order.size(); i++) {
+            Apps a = order.get(i);
+            float want = i == cur ? 1 : 0, g = grown.containsKey(a) ? grown.get(a) : want;
+            if (g < want) g = Math.min(want, g + step); else if (g > want) g = Math.max(want, g - step);
+            grown.put(a, g);
+            busy |= g != want;
+        }
+        return busy;
     }
 
     private void drawTile(Canvas c, int i) {
         Apps a = order.get(i);
+        Bitmap b = tiles.get(a);
+        if (b == null) tiles.put(a, b = tileArt(a));
         RectF r = tile(i);
-        if (i == cur) r.inset(-10, -4);
-        p.setColor(a.color); c.drawRoundRect(r, 18, 18, p);
-        text(c, a.name, r.centerX(), r.centerY() + 17, 50, bold, a.ink, Paint.Align.CENTER);
-        if (i == cur) ring(c, r, 24);
+        float g = grown.get(a);
+        r.inset(-16 * g, -8 * g);
+        p.setStyle(Paint.Style.FILL);
+        for (int k = 5; k > 0; k--) { // soft shadow
+            RectF o = new RectF(r); o.inset(-k * 2, -k * 2); o.offset(0, 6 + 6 * g);
+            p.setColor(0x12000000); c.drawRoundRect(o, 24 + k * 2, 24 + k * 2, p);
+        }
+        p.setColor(Color.WHITE);
+        c.drawBitmap(b, null, r, p);
+        if (g > 0) {
+            RectF o = new RectF(r); o.inset(-8, -8);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(6); p.setColor(Color.argb((int) (255 * g), 255, 255, 255));
+            if (moving) p.setPathEffect(new DashPathEffect(new float[]{22, 14}, 0));
+            c.drawRoundRect(o, 31, 31, p);
+            p.setPathEffect(null); p.setStyle(Paint.Style.FILL);
+        }
     }
 
-    private void ring(Canvas c, RectF r, float radius) {
-        RectF o = new RectF(r); o.inset(-9, -9);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(6); p.setColor(Color.WHITE);
-        if (moving) p.setPathEffect(new DashPathEffect(new float[]{22, 14}, 0));
-        c.drawRoundRect(o, radius, radius, p);
-        p.setPathEffect(null); p.setStyle(Paint.Style.FILL);
+    /** One tile: gradient, a curved sheen and the app's logo, on a 493x248 canvas. */
+    private Bitmap tileArt(Apps a) {
+        float k = getWidth() / 1600f;
+        Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(493 * k)), Math.max(1, Math.round(248 * k)), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.scale(b.getWidth() / 493f, b.getHeight() / 248f);
+        Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RectF r = new RectF(0, 0, 493, 248);
+        q.setShader(new LinearGradient(0, 0, 493, 248, a.from, a.to, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, 24, 24, q);
+        q.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        q.setShader(new LinearGradient(0, 0, 0, 190, 0x38FFFFFF, 0x08FFFFFF, Shader.TileMode.CLAMP));
+        Path sheen = new Path();
+        sheen.moveTo(0, 0); sheen.lineTo(493, 0); sheen.lineTo(493, 40); sheen.cubicTo(330, 60, 160, 110, 0, 190); sheen.close();
+        c.drawPath(sheen, q);
+        q.setXfermode(null); q.setShader(null);
+        switch (a.id) {
+            case "yt":
+                logo(c, R.drawable.logo_youtube, 114, 124, 118);
+                q.setTypeface(condensed); q.setTextSize(74); q.setColor(0xFF17171A); q.setTextAlign(Paint.Align.CENTER);
+                c.drawText("YouTube", 313, 150, q);
+                break;
+            case "nf": logo(c, R.drawable.logo_netflix, 246, 124, 92); break;
+            case "px": logo(c, R.drawable.logo_plex, 246, 124, 290); break;
+            case "tv": logo(c, R.drawable.logo_youtubetv, 246, 124, 400); break;
+            case "hbo": logo(c, R.drawable.logo_hbo, 146, 124, 190); logo(c, R.drawable.logo_max, 352, 128, 184); break;
+            default: logo(c, R.drawable.logo_prime, 246, 130, 380);
+        }
+        return b;
+    }
+
+    private void logo(Canvas c, int res, float cx, float cy, float w) {
+        Drawable d = getContext().getDrawable(res);
+        float h = w * d.getIntrinsicHeight() / d.getIntrinsicWidth();
+        d.setBounds(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(cx + w / 2), Math.round(cy + h / 2));
+        d.draw(c);
     }
 
     private void text(Canvas c, String s, float x, float y, float size, Typeface t, int color, Paint.Align align) {

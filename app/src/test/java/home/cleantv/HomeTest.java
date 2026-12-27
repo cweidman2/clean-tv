@@ -41,7 +41,8 @@ public class HomeTest {
     }
     void shot(String name) throws Exception {
         Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
-        a.view.layout(0, 0, 1920, 1080); a.view.draw(new Canvas(b));
+        a.view.layout(0, 0, 1920, 1080);
+        for (int i = 0; i < 12; i++) { android.os.SystemClock.sleep(20); a.view.draw(new Canvas(b)); }
         new File("build/shots").mkdirs();
         try (OutputStream o = new FileOutputStream("build/shots/" + name + ".png")) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
     }
@@ -76,6 +77,9 @@ public class HomeTest {
         MainActivity again = Robolectric.buildActivity(MainActivity.class).setup().get();
         assertEquals("nf", again.view.order.get(0).id);
         assertEquals("yt", again.view.order.get(1).id);
+    }
+    @Test public void everyTimeOfDayDraws() throws Exception {
+        for (int h : new int[]{7, 12, 18, 22}) { a.view.fixedHour = h; shot("hour" + h); }
     }
     @Test public void focusStaysOnGrid() {
         int[] keys = {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
