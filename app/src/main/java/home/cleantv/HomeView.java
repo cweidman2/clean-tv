@@ -13,8 +13,8 @@ import java.util.*;
 
 /** Draws the home screen on a 1600x900 canvas scaled to the TV, and handles the remote. */
 class HomeView extends View {
-    interface Listener { void open(Apps app); void openSettings(); }
-    static final int SETTINGS = -1, BACKGROUND = -2, COLS = 4;
+    interface Listener { void open(Apps app); void openSettings(); void openScores(); }
+    static final int SETTINGS = -1, BACKGROUND = -2, SCORES = -3, COLS = 4;
     private static final float TOP = 296, W = 344, H = 194, GAP_X = 64 / 3f, ROW = 218;
 
     final List<Apps> order = new ArrayList<>();
@@ -107,6 +107,7 @@ class HomeView extends View {
 
         pill(c, 1330, 1520, "Settings", cur == SETTINGS);
         pill(c, 920, 1306, "Background: " + Scene.NAMES[background], cur == BACKGROUND);
+        pill(c, 730, 896, "Scores", cur == SCORES);
         text(c, "Hold OK to move an app", 1520, 218, 27, Typeface.DEFAULT, Color.WHITE, Paint.Align.RIGHT);
 
         int first = Math.max(0, (int) ((scroll - TOP - H) / ROW)) * COLS;
@@ -115,8 +116,8 @@ class HomeView extends View {
         if (cur >= 0) drawTile(c, cur);
         c.restore();
         if (moving) {
-            p.setColor(0xE6101020); c.drawRoundRect(new RectF(400, 806, 1200, 872), 33, 33, p);
-            text(c, "Moving " + order.get(cur).name + ". Press OK to drop it.", 800, 849, 28, medium, Color.WHITE, Paint.Align.CENTER);
+            p.setColor(0xE6101020); c.drawRoundRect(new RectF(400, 758, 1200, 824), 33, 33, p);
+            text(c, "Moving " + order.get(cur).name + ". Press OK to drop it.", 800, 801, 28, medium, Color.WHITE, Paint.Align.CENTER);
         }
         c.restore();
         if (settling) postInvalidateOnAnimation();
@@ -264,13 +265,13 @@ class HomeView extends View {
         }
         int n = cur, size = order.size();
         switch (k) {
-            case KeyEvent.KEYCODE_DPAD_LEFT: if (cur == SETTINGS) n = BACKGROUND; else if (cur > 0 && cur % COLS > 0) n--; break;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: if (cur == BACKGROUND) n = SETTINGS; else if (cur >= 0 && cur % COLS < COLS - 1 && cur + 1 < size) n++; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: if (cur < 0) n = Math.max(SCORES, cur - 1); else if (cur > 0 && cur % COLS > 0) n--; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: if (cur < 0) n = Math.min(SETTINGS, cur + 1); else if (cur >= 0 && cur % COLS < COLS - 1 && cur + 1 < size) n++; break;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                if (cur < 0) n = cur == SETTINGS ? 3 : 2;
+                if (cur < 0) n = cur == SETTINGS ? 3 : cur == BACKGROUND ? 2 : 1;
                 else if (cur / COLS < (size - 1) / COLS) n = Math.min(cur + COLS, size - 1);
                 break;
-            case KeyEvent.KEYCODE_DPAD_UP: if (cur >= COLS) n -= COLS; else if (!moving && cur >= 0) n = cur == 2 ? BACKGROUND : SETTINGS; break;
+            case KeyEvent.KEYCODE_DPAD_UP: if (cur >= COLS) n -= COLS; else if (!moving && cur >= 0) n = cur == 2 ? BACKGROUND : cur == 1 ? SCORES : SETTINGS; break;
             default: return super.onKeyDown(k, e);
         }
         if (moving && n != cur) {
@@ -300,12 +301,13 @@ class HomeView extends View {
             prefs.edit().putInt("background", background).apply();
             scene = null; describe(); invalidate();
         }
+        else if (cur == SCORES) listener.openScores();
         else if (cur == SETTINGS) listener.openSettings();
         else listener.open(order.get(cur));
         return true;
     }
 
     private void describe() {
-        setContentDescription(cur == SETTINGS ? "Settings" : cur == BACKGROUND ? "Background: " + Scene.NAMES[background] : (moving ? "Moving " : "") + order.get(cur).name);
+        setContentDescription(cur == SETTINGS ? "Settings" : cur == SCORES ? "Scores" : cur == BACKGROUND ? "Background: " + Scene.NAMES[background] : (moving ? "Moving " : "") + order.get(cur).name);
     }
 }

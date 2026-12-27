@@ -17,6 +17,7 @@ import org.robolectric.shadows.ShadowToast;
 @Config(sdk = 28, qualifiers = "w960dp-h540dp-land-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class HomeTest {
+    @org.junit.Before public void fresh() { Feed.one = null; OverlayService.running = null; OverlayService.homeShowing = false; }
     MainActivity a;
     @Before public void up() { a = Robolectric.buildActivity(MainActivity.class).setup().get(); load(a); }
     static void load(MainActivity m) { m.view.setOthers(Apps.others(m.getPackageManager(), m.getPackageName())); }
@@ -139,6 +140,6 @@ public class HomeTest {
     @Test public void focusStaysOnGrid() {
         int[] keys = {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
         java.util.Random r = new java.util.Random(1);
-        for (int i = 0; i < 2000; i++) { press(keys[r.nextInt(4)]); assertTrue(a.view.cur >= -2 && a.view.cur < a.view.order.size()); }
+        for (int i = 0; i < 2000; i++) { press(keys[r.nextInt(4)]); assertTrue(a.view.cur >= -3 && a.view.cur < a.view.order.size()); }
     }
 }

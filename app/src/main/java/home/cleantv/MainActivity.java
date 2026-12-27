@@ -1,26 +1,88 @@
 package home.cleantv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.os.Bundle;
+import android.os.*;
 import android.provider.Settings;
-import android.widget.Toast;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
 import java.util.List;
 
-public class MainActivity extends Activity implements HomeView.Listener {
+public class MainActivity extends Activity implements HomeView.Listener, Feed.Listener {
     HomeView view;
+    TickerView ticker;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         view = new HomeView(this, getPreferences(MODE_PRIVATE), this);
-        setContentView(view);
+        FrameLayout f = new FrameLayout(this);
+        f.addView(view);
+        ticker = new TickerView(this);
+        int h = Math.round(getResources().getDisplayMetrics().widthPixels * TickerView.HEIGHT / 1600f);
+        f.addView(ticker, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, h, Gravity.BOTTOM));
+        setContentView(f);
         view.requestFocus();
     }
 
-    @Override protected void onResume() { super.onResume(); view.startClock(); refresh(); }
-    @Override protected void onPause() { view.stopClock(); view.stopMoving(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); view.startClock(); refresh(); startTicker(); }
+    @Override protected void onPause() { view.stopClock(); view.stopMoving(); stopTicker(); super.onPause(); }
+
+    private void startTicker() {
+        OverlayService.homeShowing = true;
+        boolean on = !Feed.get(this).site().isEmpty();
+        ticker.setVisibility(on ? View.VISIBLE : View.GONE);
+        ticker.run(on);
+        if (on) Feed.get(this).add(this); else Feed.get(this).remove(this);
+        OverlayService.sync(this);
+    }
+
+    private void stopTicker() {
+        OverlayService.homeShowing = false;
+        ticker.run(false);
+        OverlayService.sync(this); // before letting go, so the scores carry over
+        Feed.get(this).remove(this);
+    }
+
+    @Override public void changed() { Feed.get(this).fill(ticker); }
+
+    @Override public void openScores() {
+        final EditText box = new EditText(this);
+        box.setSingleLine(true);
+        box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        box.setHint("yourleague.example.com");
+        box.setText(Feed.get(this).site());
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Fantasy score ticker")
+            .setMessage("Type your league hub's web address. Over other apps, the ticker shows only while NFL games are on.")
+            .setView(box)
+            .setPositiveButton("Over every app", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface i, int w) { setSite(box.getText().toString(), true); }
+            })
+            .setNeutralButton("Home screen only", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface i, int w) { setSite(box.getText().toString(), false); }
+            })
+            .setNegativeButton("Turn off", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface i, int w) { setSite("", false); }
+            })
+            .show();
+    }
+
+    void setSite(String typed, boolean over) {
+        String s = Scores.clean(typed);
+        if (s.isEmpty() && !typed.trim().isEmpty()) { say("That doesn't look like a web address."); return; }
+        Feed.get(this).set(s, over);
+        startTicker();
+        if (over && !s.isEmpty() && !OverlayService.allowed(this)) {
+            say("This TV hasn't let Clean TV draw over other apps yet.");
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); }
+            catch (ActivityNotFoundException | SecurityException e) { say("Clean TV needs permission to draw over other apps, and this TV has no screen for it."); }
+        }
+    }
 
     /** Looks for installed apps in the background, so the screen is usable straight away. */
     private void refresh() {
